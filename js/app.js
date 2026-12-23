@@ -2,8 +2,8 @@ import React from 'https://esm.sh/react@18.3.1';
 import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client';
 import htm from 'https://esm.sh/htm@3.1.1';
 import {
-  ASSET_OK, probeAssets, COLORS, TVARY, PROVEDENI, ITEMS, ZOOMS, CISLA, glyphs, PISMA, PAINT, paintSw, TARGETS, EMPTY_FORM,
-  PREFIXY, ROZVRZENI, OBLOUK, plateLayout, SHAPES, plateSvg, STEPS, FAKTA, mod, rng,
+  ASSET_OK, probeAssets, COLORS, TVARY, PROVEDENI, ITEMS, ZOOMS, CISLA, glyphs, PISMA, PAINT, paintSw, TARGETS, EMPTY_FORM, ZEME, HMOZDINKY,
+  PREFIXY, ROZVRZENI, plateLayout, SHAPES, plateSvg, STEPS, FAKTA, mod, rng,
 } from './data.js';
 
 const html = htm.bind(React.createElement);
@@ -11,7 +11,7 @@ const HERO_PAD = 48; // world units, mezera mezi textem hero a čísly
 // měřítko plochy úměrné oknu: na 1440×900 = 1, na každém monitoru stejný výřez
 const viewScale = (w, h) => Math.max(0.6, Math.min(3, Math.min(w / 1440, h / 900)));
 // dotykové zařízení (bez myši) → jiný text nápovědy
-const TOUCH = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 // "a:b;c:d" → { a: 'b', c: 'd' } (keeps the design's inline CSS readable)
 const cssCache = new Map();
@@ -292,11 +292,11 @@ class App extends React.Component {
     const roz = form.rozvrzeni || 'nápis pod', pre = form.prefix || 'bez';
     const topTxt = roz === 'nad i pod' ? (form.horni || '').trim() : roz === 'nápis nad' ? streetTxt : '', botTxt = roz === 'nápis pod' || roz === 'nad i pod' ? streetTxt : '';
     const chipF = (k, cur) => v => ({ label: v, pick: pickF(k, v), bg: cur === v ? '#1b1b1b' : '#e5e5dc', fg: cur === v ? '#fff' : '#1b1b1b' });
-    const lay = form.mode === 'vlastni' ? plateLayout({ tvar: form.tvar, sh, txt, cS, pS, pre, topTxt, botTxt, oblouk: form.oblouk, velC: +form.velC, velN: +form.velN, rozestup: +form.rozestup, posun: +form.posun || 0 }) : { arc: [], lines: [], glyphs: [] };
+    const lay = form.mode === 'vlastni' ? plateLayout({ tvar: form.tvar, sh, txt, cS, pS, pre, topTxt, botTxt, velC: +form.velC, velN: +form.velN, rozestup: +form.rozestup, posun: +form.posun || 0 }) : { arc: [], lines: [], glyphs: [] };
     const SL_DEF = { velC: 100, velN: 100, rozestup: 100, posun: 0 }, slider = (k, label, lo, hi, step, fmt) => { const val = form[k] === undefined || form[k] === '' ? SL_DEF[k] : +form[k]; return { key: k, label, lo, hi, step, val, txt: fmt(val), on: setF(k) }; };
     const pct = v => v + ' %';
     return {
-      phone, heroBig, touch: TOUCH, hasPage: !!page, pageKicker: kickers[page] || '', pageZoom: navZoom > 1 ? Math.max(1, navZoom * 0.8) : 1,
+      phone, heroBig, touch: TOUCH || phone, hasPage: !!page, pageKicker: kickers[page] || '', pageZoom: navZoom > 1 ? Math.max(1, navZoom * 0.8) : 1,
       isOmne: page === 'omne', isCisla: page === 'cisla', isJak: page === 'jak', isKontakt: page === 'kontakt', isObjednat: page === 'objednat',
       lineOmne: page === 'omne' ? '#1b1b1b' : 'transparent', lineCisla: page === 'cisla' ? '#1b1b1b' : 'transparent', lineJak: page === 'jak' ? '#1b1b1b' : 'transparent', lineKontakt: page === 'kontakt' ? '#1b1b1b' : 'transparent',
       goHome: e => { if (e) e.preventDefault(); this.setState({ page: null, sel: null, menuOpen: false }); },
@@ -321,14 +321,17 @@ class App extends React.Component {
       sliders: [slider('velC', 'číslo', 40, 160, 2, pct), slider('velN', 'nápis', 40, 220, 2, pct), slider('rozestup', 'rozestup', 40, 170, 2, pct), slider('posun', 'výška', -25, 25, 1, v => v > 0 ? '↓ ' + v : v < 0 ? '↑ ' + -v : 'střed')],
       slidersDirty: Object.keys(SL_DEF).some(k => form[k] !== undefined && +form[k] !== SL_DEF[k]), resetSliders: () => this.setState(s => ({ form: { ...s.form, ...SL_DEF } })),
       fTvary: TVARY.map(chipF('tvar', form.tvar)),
+      adresa: Object.fromEntries(['d', 'f'].map(k => [k, { ulice: form[k + 'Ulice'], mesto: form[k + 'Mesto'], psc: form[k + 'Psc'], onUlice: setF(k + 'Ulice'), onMesto: setF(k + 'Mesto'), onPsc: setF(k + 'Psc'), zeme: ZEME.map(chipF(k + 'Zeme', form[k + 'Zeme'])) }])),
+      onFJmeno: setF('fJmeno'), toggleStejna: () => this.setState(s => ({ form: { ...s.form, fStejna: !s.form.fStejna } })),
       fProvedeni: PROVEDENI.map(chipF('provedeni', form.provedeni)),
+      fHmozdinky: HMOZDINKY.map(chipF('hmozdinky', form.hmozdinky)),
       cStyle: cS, pStyle: pS,
       fCisla: CISLA.map(c => ({ ...c, glyphs: glyphs(txt, c.id, 30, c.ff), pick: pickF('pismoC', c.id), ...selB(c.id === cS.id) })),
       fPisma: PISMA.map(c => ({ ...c, hasImg: !!ASSET_OK['P:' + c.id], mask: 'url("assets/vzorniky/pisma/' + c.id + '.png") left center/contain no-repeat', pick: pickF('pismoP', c.id), ...selB(c.id === pS.id) })),
       cTargets: TARGETS.map(([k, l, fk]) => ({ key: k, label: l, color: PAINT[form[fk]], pick: () => this.setState({ cTarget: k }), bg: k === tgt[0] ? '#fbfbf6' : 'transparent', sh: k === tgt[0] ? '0 1px 2px rgba(0,0,0,.1)' : 'none' })),
       cTargetLabel: tgt[1], cTargetName: form[tgt[2]], cTargetSw: paintSw(form[tgt[2]]),
       fPaint: Object.keys(PAINT).map(v => ({ label: v, color: paintSw(v), pick: pickF(tgt[2], v), ring: form[tgt[2]] === v ? '0 0 0 3px #f4f4ec, 0 0 0 4.5px #1b1b1b' : 'inset 0 0 0 1px rgba(0,0,0,.06)' })),
-      fPrefix: PREFIXY.map(chipF('prefix', pre)), fRozvrzeni: ROZVRZENI.map(chipF('rozvrzeni', roz)), fOblouk: OBLOUK.map(chipF('oblouk', form.oblouk === 'do oblouku' ? 'po okraji' : form.oblouk || 'rovně')),
+      fPrefix: PREFIXY.map(chipF('prefix', pre)), fRozvrzeni: ROZVRZENI.map(chipF('rozvrzeni', roz)),
       showHorni: roz === 'nad i pod',
       plate: { ...sh, ...lay, preTxt: pre, bg: plateSvg(sh, pColO, plast), fg: PAINT[form.barvaC], sfg: PAINT[form.barvaN], text: txt,
         pff: pS.ff, pfw: pS.fw, pfs: pS.fs, pls: pS.ls, ptt: pS.tt, pfv: pS.fv,
@@ -434,7 +437,7 @@ class App extends React.Component {
       <div style=${{ position: 'absolute', left: 0, top: 0, width: this.state.heroW + 'px', height: this.state.heroH + 'px', transform: h.transform, transformOrigin: '0 0', pointerEvents: 'none' }}>
         <div ref=${this.heroRef} style=${css(`position:absolute;left:0;top:0;width:max-content;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;opacity:${h.on ? 1 : 0};transform:translateY(${h.on ? 0 : 20}px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)`)}>
           <h1 style=${css(`margin:0;font-size:${ph ? 60 : 52}px;font-weight:600;letter-spacing:-.04em;line-height:1.02;color:#1b1b1b`)}>Vaše adresa,<br />namalovaná štětcem.</h1>
-          <p style=${css(`margin:0;font-size:${ph ? 27 : 19}px;line-height:1.45;color:#55554b;max-width:${ph ? 540 : 470}px`)}>Keramická domovní čísla maluji už dlouhá léta ručně a s láskou, podle opravdových starých vzorů. Vyberte si z katalogu, nebo si nechte namalovat vlastní.</p>
+          ${!col && html`<p style=${css(`margin:0;font-size:${ph ? 27 : 19}px;line-height:1.45;color:#55554b;max-width:${ph ? 540 : 470}px`)}>Keramická domovní čísla maluji už dlouhá léta ručně a s láskou, podle opravdových starých vzorů. Vyberte si z katalogu, nebo si nechte namalovat vlastní.</p>`}
           <div style=${css(`display:flex;flex-direction:${col ? 'column' : 'row'};align-items:center;gap:${col ? 16 : 12}px;margin-top:6px;font-size:${ph ? 26 : 16}px;color:#1b1b1b;justify-content:center;white-space:nowrap`)}>
             <span style=${css(`display:flex;align-items:center;gap:22px;padding-left:${v.touch ? 0 : 10}px`)}>
               ${!v.touch && html`<span className="hero-mouse"><span></span></span>`}
@@ -536,7 +539,6 @@ class App extends React.Component {
     const p = t => html`<p style=${css('margin:0;font-size:18px;line-height:1.6;color:#3a3a33;max-width:46ch;text-wrap:pretty')}>${t}</p>`;
     return html`
       <div style=${css('display:flex;flex-direction:column;gap:48px')}>
-        <img src="assets/portret.png" alt="Portrét u dveří s malovanou cedulkou" style=${css('width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;display:block;background:#ebeae0')} />
         <div style=${css('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px 56px;align-items:start')}>
           <h1 style=${css(H1 + ';text-wrap:balance')}>Maluji čísla, která k domu patří.</h1>
           <div style=${css('display:flex;flex-direction:column;gap:24px;padding-top:8px')}>
@@ -544,11 +546,15 @@ class App extends React.Component {
             ${p('Barvu, tvar i ornament ladím s domem — s fasádou, okny nebo dveřmi. Výsledkem je kus, který vydrží počasí i roky.')}
           </div>
         </div>
-        <a href="https://www.fler.cz/magazin/db-keramika-strasne-nerada-delam-hrnky-2480" target="_blank" rel="noopener" style=${css('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px 56px;align-items:start;padding-top:32px;border-top:1px solid #e0e0d6;color:#1b1b1b;text-decoration:none')}>
-          <span style=${css('font-size:15px;color:#77776c;padding-top:10px')}>napsali o mně</span>
-          <span style=${css('display:flex;flex-direction:column;gap:14px')}>
-            <span style=${css("font-family:'Instrument Serif',serif;font-style:italic;font-size:32px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance;max-width:24ch")}>„Barevná či černobílá cedulka rozzáří každý vchod.“</span>
-            <span style=${css('font-size:15px;color:#55554b')}>Fler MAG, červenec 2018 · <span style=${css('text-decoration:underline;text-underline-offset:3px')}>dB keramika: Strašně nerada dělám hrnky ↗</span></span>
+        <img src="assets/portret.png" alt="Portrét u dveří s malovanou cedulkou" style=${css('width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;display:block;background:#ebeae0')} />
+        <a href="https://www.fler.cz/magazin/db-keramika-strasne-nerada-delam-hrnky-2480" target="_blank" rel="noopener" style=${css('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px 56px;align-items:start;color:#1b1b1b;text-decoration:none')}>
+          <h2 style=${css('margin:0;font-weight:500;font-size:clamp(36px,4.6vw,56px);letter-spacing:-.045em;line-height:1')}>Napsali o mně</h2>
+          <span style=${css('display:flex;flex-direction:column;gap:18px')}>
+            <span style=${css("font-family:'Instrument Serif',serif;font-style:italic;font-size:clamp(32px,3.6vw,42px);line-height:1.12;letter-spacing:-.015em;text-wrap:balance")}>„Barevná či černobílá cedulka rozzáří každý vchod.“</span>
+            <span style=${css('display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.45;color:#55554b')}>
+              <span>magazín Fler MAG, červenec 2018</span>
+              <span style=${css('font-size:18px;color:#1b1b1b;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px')}>Strašně nerada dělám hrnky${'\u00a0'}↗</span>
+            </span>
           </span>
         </a>
         <div style=${css('display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,24px);padding-top:32px;border-top:1px solid #e0e0d6')}>
@@ -641,7 +647,7 @@ class App extends React.Component {
     return html`
       <div style=${css('display:flex;flex-direction:column;gap:24px;align-items:flex-start;padding:40px 0')}>
         <h1 style=${css(H1)}>Děkuji, poptávka dorazila.</h1>
-        <p style=${css('margin:0;font-size:18px;line-height:1.6;color:#3a3a33;max-width:46ch;text-wrap:pretty')}>Do 3 pracovních dnů vám na ${v.form.email} pošlu návrh čísla ${v.form.cislo} a cenu.</p>
+        <p style=${css('margin:0;font-size:18px;line-height:1.6;color:#3a3a33;max-width:46ch;text-wrap:pretty')}>Do 3 pracovních dnů vám na ${v.form.email} pošlu návrh čísla ${v.form.cislo} a cenu. Hmoždinky: ${v.form.hmozdinky}.</p>
         <div style=${css('display:flex;gap:12px;flex-wrap:wrap')}>
           <button onClick=${v.goHome} style=${css('height:48px;padding:0 22px;border-radius:4px;border:0;background:#1b1b1b;color:#fff;font-size:16px;cursor:pointer')}>zpět na čísla</button>
           <button onClick=${v.newOrder} style=${css('height:48px;padding:0 22px;border-radius:4px;border:1px solid #d6d6cc;background:#f4f4ec;color:#1b1b1b;font-size:16px;cursor:pointer')}>další číslo</button>
@@ -655,6 +661,13 @@ class App extends React.Component {
     const input = (value, onChange, border, extra = {}) => html`<input value=${value} onChange=${onChange} ...${extra} style=${css(`width:100%;height:48px;padding:0 14px;border:1px solid ${border};border-radius:4px;background:#fbfbf6;font:inherit;font-size:16px;color:#1b1b1b;outline:none`)} />`;
     const chips = list => html`<div style=${css('display:flex;gap:6px;flex-wrap:wrap')}>${list.map(o => html`<button key=${o.label} onClick=${o.pick} style=${css(`height:36px;padding:0 14px;border-radius:999px;border:0;font-size:14px;cursor:pointer;background:${o.bg};color:${o.fg}`)}>${o.label}</button>`)}</div>`;
     const field = 'display:flex;flex-direction:column;gap:8px;font-size:14px;color:#55554b';
+    const adresa = (a, sekce) => html`
+      <label style=${css(field)}><span>ulice a číslo domu</span>${input(a.ulice, a.onUlice, '#d6d6cc', { autoComplete: sekce + ' street-address' })}</label>
+      <div style=${css('display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px')}>
+        <label style=${css(field)}><span>město</span>${input(a.mesto, a.onMesto, '#d6d6cc', { autoComplete: sekce + ' address-level2' })}</label>
+        <label style=${css(field)}><span>PSČ</span>${input(a.psc, a.onPsc, '#d6d6cc', { autoComplete: sekce + ' postal-code', inputMode: 'numeric' })}</label>
+      </div>
+      ${chips(a.zeme)}`;
     const glyphRow = (gl, color) => gl.map((g, i) => g.isImg
       ? html`<span key=${i} style=${{ flex: 'none', width: g.w, height: g.h, background: color, WebkitMask: g.mask, mask: g.mask }}></span>`
       : html`<span key=${i} style=${{ flex: 'none', fontFamily: g.ff, fontWeight: g.fw, fontStyle: g.fst, fontSize: g.fs, lineHeight: g.lh, color }}>${g.ch}</span>`);
@@ -688,7 +701,7 @@ class App extends React.Component {
 
           ${v.isVlastni && html`
             <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('zkratka před číslem')}${chips(v.fPrefix)}</div>
-            <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('rozvržení nápisu')}${chips(v.fRozvrzeni)}${chips(v.fOblouk)}</div>
+            <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('rozvržení nápisu')}${chips(v.fRozvrzeni)}</div>
             ${v.showHorni && html`<label style=${css(field)}><span>horní nápis</span>${input(form.horni, v.onHorni, '#d6d6cc', { placeholder: 'Novákovi' })}</label>`}
             <div style=${css('display:flex;flex-direction:column;gap:10px')}>
               <div style=${css('display:flex;justify-content:space-between;align-items:baseline;gap:12px')}>${label('velikost a rozestup')}${v.slidersDirty && html`<button onClick=${v.resetSliders} style=${css('border:0;background:none;padding:0;font:inherit;font-size:14px;color:#55554b;cursor:pointer;text-decoration:underline')}>výchozí</button>`}</div>
@@ -720,10 +733,23 @@ class App extends React.Component {
             <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('tvar')}${chips(v.fTvary)}</div>
             <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('provedení')}${chips(v.fProvedeni)}</div>`}
 
+          <div style=${css('display:flex;flex-direction:column;gap:10px')}>${label('hmoždinky do fasády')}${chips(v.fHmozdinky)}<span style=${css('font-size:14px;color:#77776c')}>Běžné hmoždinky a šrouby jsou v ceně.</span></div>
+
           <label style=${css(field)}><span>vaše představa a poznámky</span><span style=${css('font-size:15px;color:#3a3a33;line-height:1.5;text-wrap:pretty')}>${v.noteHelp}</span><textarea value=${form.pozn} onChange=${v.onPozn} rows="5" placeholder=${v.notePh} style=${css('width:100%;padding:12px 14px;border:1px solid #d6d6cc;border-radius:4px;background:#fbfbf6;font:inherit;font-size:16px;line-height:1.5;color:#1b1b1b;outline:none;resize:vertical')}></textarea></label>
           <div style=${css('display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;padding-top:12px;border-top:1px solid #e0e0d6')}>
             <label style=${css(field)}><span>jméno</span>${input(form.jmeno, v.onJmeno, '#d6d6cc', { autoComplete: 'name' })}</label>
             <label style=${css(field)}><span>e-mail *</span>${input(form.email, v.onEmail, v.errEmail, { type: 'email', autoComplete: 'email' })}</label>
+          </div>
+          <div style=${css('display:flex;flex-direction:column;gap:12px;padding-top:20px;border-top:1px solid #e0e0d6')}>
+            <span style=${css('font-size:16px;color:#1b1b1b')}>dodací adresa</span>
+            ${adresa(v.adresa.d, 'shipping')}
+          </div>
+          <div style=${css('display:flex;flex-direction:column;gap:12px;padding-top:20px;border-top:1px solid #e0e0d6')}>
+            <span style=${css('font-size:16px;color:#1b1b1b')}>fakturační adresa</span>
+            <label style=${css('display:flex;align-items:center;gap:10px;font-size:15px;color:#1b1b1b;cursor:pointer')}><input type="checkbox" checked=${form.fStejna} onChange=${v.toggleStejna} style=${css('width:18px;height:18px;margin:0;accent-color:#1b1b1b')} />stejná jako dodací</label>
+            ${!form.fStejna && html`
+              <label style=${css(field)}><span>jméno nebo firma</span>${input(form.fJmeno, v.onFJmeno, '#d6d6cc', { autoComplete: 'billing name' })}</label>
+              ${adresa(v.adresa.f, 'billing')}`}
           </div>
           ${v.hasErr && html`<span style=${css('font-size:14px;color:#b5552f')}>Vyplňte prosím číslo a platný e-mail.</span>`}
           <div style=${css('display:flex;gap:16px;align-items:center;flex-wrap:wrap')}>

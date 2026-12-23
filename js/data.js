@@ -39,8 +39,10 @@ const SW_X = [[32, 104, 171, 243, 310, 381, 453, 518], [33, 104, 171, 241, 312, 
 const paintSw = name => { const i = Object.keys(PAINT).indexOf(name), r = Math.floor(i / 8), cx = SW_X[r][i % 8], cy = SW_Y[r];
   return PAINT[name] + ' url("assets/vzorniky/barvy.jpg") ' + ((cx - SW / 2) / (550 - SW) * 100).toFixed(2) + '% ' + ((cy - SW / 2) / (293 - SW) * 100).toFixed(2) + '% / ' + (550 / SW * 100).toFixed(1) + '% ' + (293 / SW * 100).toFixed(1) + '% no-repeat'; };
 const TARGETS = [['cislo', 'číslo', 'barvaC'], ['napis', 'nápis', 'barvaN'], ['okraj', 'okraj', 'barvaO']];
-const EMPTY_FORM = { cislo: '', ulice: '', barva: 'modrá', tvar: 'ovál', provedeni: 'plochý', jmeno: '', email: '', pozn: '', vzor: null, src: null, mode: 'vzor', pismoC: 'C1', pismoP: 'P15', barvaC: 'modrá tmavá', barvaN: 'modrá tmavá', barvaO: 'modrá tmavá', prefix: 'bez', rozvrzeni: 'nápis pod', oblouk: 'rovně', horni: '', velC: 100, velN: 100, rozestup: 100, posun: 0 };
-const PREFIXY = ['bez', 'č.p.', 'Čís.', '№', 'ev.č.', 'číslo'], ROZVRZENI = ['jen číslo', 'nápis pod', 'nápis nad', 'nad i pod'], OBLOUK = ['rovně', 'mírně', 'po okraji'];
+const EMPTY_FORM = { cislo: '', ulice: '', barva: 'modrá', tvar: 'ovál', provedeni: 'plochý', jmeno: '', email: '', pozn: '', vzor: null, src: null, mode: 'vzor', pismoC: 'C1', pismoP: 'P15', barvaC: 'modrá tmavá', barvaN: 'modrá tmavá', barvaO: 'modrá tmavá', prefix: 'bez', rozvrzeni: 'nápis pod', horni: '', velC: 100, velN: 100, rozestup: 100, posun: 0, hmozdinky: 'běžné', dUlice: '', dMesto: '', dPsc: '', dZeme: 'Česko', fStejna: true, fJmeno: '', fUlice: '', fMesto: '', fPsc: '', fZeme: 'Česko' };
+const ZEME = ['Česko', 'Slovensko'];
+const HMOZDINKY = ['běžné', 'do zateplené fasády +40 Kč', 'nechci'];
+const PREFIXY = ['bez', 'č.p.', 'Čís.', '№', 'ev.č.', 'číslo'], ROZVRZENI = ['jen číslo', 'nápis pod', 'nápis nad', 'nad i pod'];
 const _mc = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
 const measureCh = (ch, font, fs) => { if (!_mc) return fs * .52; _mc.font = font; return _mc.measureText(ch).width; };
 // znaky po elipse (a, b, střed W/2, cy); top = text nahoře (∩), jinak dole (∪). Vrací pozice v % a fs v jednotkách cedulky.
@@ -73,7 +75,7 @@ const LAYOUTS = { 'oba': { nc: .5, nh: .4, tc: .19, bc: .81, ts: .115 }, 'pod': 
 // největší v z [lo, hi], pro kterou fits(v) platí (fits je klesající)
 const maxFit = (fits, lo, hi) => { if (fits(hi)) return hi; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; } return lo; };
 const plateLayout = o => {
-  const { tvar, sh, txt, cS, pS, pre, topTxt, botTxt, oblouk } = o, W = 320, H = W / parseFloat(sh.aspect), D = 20;
+  const { tvar, sh, txt, cS, pS, pre, topTxt, botTxt } = o, W = 320, H = W / parseFloat(sh.aspect), D = 20;
   const avail = y => widthAt(tvar, W - 2 * D, H - 2 * D, y - D) * .95;
   const up = pS.tt === 'uppercase', pls = parseFloat(pS.ls) || 0;
   const pFont = fs => (pS.fs || 'normal') + ' ' + (pS.fv === 'small-caps' ? 'small-caps' : 'normal') + ' ' + (pS.fw || 400) + ' ' + fs + 'px ' + pS.ff;
@@ -89,13 +91,11 @@ const plateLayout = o => {
   const preW = hp => pre === 'č.p.' ? measureCh('č.p.', pFont(hp * .42), hp * .42) + hp * .08 : pre === 'Čís.' ? measureCh('Č', pFont(hp * FK), hp * FK) + hp * .06 : pre === '№' ? measureCh('N', pFont(hp * FK), hp * FK) + hp * .5 : 0;
   const numW = hp => [...txt].reduce((a, ch) => a + (img(ch) ? hp * img(ch) : measureCh(ch, cFont(hp * FK), hp * FK)), 0) + gap * (txt.length - 1) + preW(hp);
   const hp = Math.min(L.nh * H, maxFit(h => numW(h) <= Math.min(avail(nc0 - h * .45), avail(nc0 + h * .45)), 10, H)) * (o.velC || 100) / 100;
-  // ── nápisy
-  const lines = [], arc = [], curve = oblouk === 'mírně' ? 1 : oblouk === 'po okraji' || oblouk === 'do oblouku' ? 2 : 0, round = tvar === 'ovál' || tvar === 'kruh';
-  const line = (text, base, top) => { if (!text) return; const k = curve ? 1.04 : 1, y0 = base * H, y = nc + (y0 - nc0) * sp;
+  // ── nápisy: kulaté tvary vždy mírně do oblouku, ostatní vždy rovně
+  const lines = [], arc = [], round = tvar === 'ovál' || tvar === 'kruh';
+  const line = (text, base, top) => { if (!text) return; const k = round ? 1.04 : 1, y0 = base * H, y = nc + (y0 - nc0) * sp;
     const ts = Math.min(H * L.ts, maxFit(t => tw(text, t) <= avail(top ? y0 - t * .45 : y0 + t * .45) * k, 6, H * .4)) * (o.velN || 100) / 100;
-    if (curve === 2) { const ins = 18 + ts * .6; let a, b, cy; if (round) { a = W / 2 - ins; b = H / 2 - ins; cy = H / 2; } else { a = W * .75; b = H * .55; cy = top ? ins + b : H - ins - b; }
-      arc.push(...arcText(text, ts, pls * ts, W, H, a, b, cy, top, pFont(ts), up)); }
-    else if (curve === 1) { const R = W * .72; arc.push(...arcText(text, ts, pls * ts, W, H, R, R * (round ? .8 : 1), top ? y + R * (round ? .8 : 1) : y - R * (round ? .8 : 1), top, pFont(ts), up)); }
+    if (round) { const a = W * .72, b = a * .8; arc.push(...arcText(text, ts, pls * ts, W, H, a, b, top ? y + b : y - b, top, pFont(ts), up)); }
     else lines.push({ key: top ? 't' : 'b', text, top: (y / H * 100).toFixed(2) + '%', fs: cq(ts) }); };
   line(topTxt, L.tc, true); line(botTxt, L.bc, false);
   const preS = hp * .42, preA = hp * .34;
@@ -127,10 +127,10 @@ const plateSvg = (sh, ring, plast) => { const W = 320, H = W / parseFloat(sh.asp
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + f2(H) + '" preserveAspectRatio="none">' + (defs ? '<defs>' + defs + '</defs>' : '') + s + '</svg>';
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; };
 const STEPS = [
-  { n: '01', title: 'Vyberte vzor', text: 'Inspirujte se v galerii, nebo mi popište vlastní představu — číslo, barvu, tvar.' },
-  { n: '02', title: 'Návrh a cena', text: 'Do 3 pracovních dnů pošlu skicu a přesnou cenu. Upravujeme, dokud nesedí.' },
-  { n: '03', title: 'Malování', text: 'Po schválení a připsání platby cedulku vytvaruji z keramiky, ručně pomaluji a vypálím. Trvá to obvykle 2–3 týdny.' },
-  { n: '04', title: 'Předání', text: 'Cedulku pošlu bezpečně zabalenou i s kotvením, nebo si ji vyzvednete osobně.' },
+  { n: '01', title: 'Vyberte vzor', text: 'Inspirujte se v galerii, nebo popište vlastní představu — číslo, barvu, tvar. Pak mi pošlete nezávaznou objednávku.' },
+  { n: '02', title: 'Potvrzení a cena', text: 'Potvrdím objednávku, dám vám cenu a prodiskutujeme nejasnosti.' },
+  { n: '03', title: 'Výroba', text: 'Po schválení a připsání platby cedulku vytvaruji z keramiky, ručně pomaluji a vypálím. Trvá to obvykle 2–3 týdny.' },
+  { n: '04', title: 'Odeslání', text: 'Cedulku pošlu bezpečně zabalenou i s kotvením, nebo si ji vyzvednete osobně.' },
 ];
 const FAKTA = [
   ['materiál', 'kamenina', 'Malba pod transparentní glazuru, dva výpaly v peci.'],
@@ -145,4 +145,4 @@ const FAKTA = [
 const mod = (a, n) => ((a % n) + n) % n;
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
-export { ASSET_OK, probeAssets, DATA, COLORS, TVARY, PROVEDENI, ITEMS, ZOOMS, CISLA, GLYPH, glyphs, PISMA, PAINT, paintSw, TARGETS, EMPTY_FORM, PREFIXY, ROZVRZENI, OBLOUK, arcText, plateLayout, SHAPES, plateSvg, STEPS, FAKTA, mod, rng };
+export { ASSET_OK, probeAssets, DATA, COLORS, TVARY, PROVEDENI, ITEMS, ZOOMS, CISLA, GLYPH, glyphs, PISMA, PAINT, paintSw, TARGETS, EMPTY_FORM, ZEME, HMOZDINKY, PREFIXY, ROZVRZENI, arcText, plateLayout, SHAPES, plateSvg, STEPS, FAKTA, mod, rng };
